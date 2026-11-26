@@ -5,12 +5,15 @@ from django.shortcuts import render
 from django.views.decorators.csrf import csrf_protect
 
 from . import settings
-from .utils import MAX_MARKDOWN_LENGTH
+from .utils import MarkdownRenderError, render_bounded
 
 
 @csrf_protect
 def preview(request):
     """Render preview page.
+
+    The text is rendered in a child process under MARKDOWN_RENDER_TIMEOUT,
+    because it has not been validated yet.
 
     :returns: A rendered preview
 
@@ -23,14 +26,19 @@ def preview(request):
             return redirect_to_login(request.get_full_path())
 
     content = request.POST.get("data", "No content posted")
-    if len(content) > MAX_MARKDOWN_LENGTH:
-        return HttpResponseBadRequest("Content too large")
+    try:
+        html = render_bounded(content)
+    except MarkdownRenderError as exc:
+        return HttpResponseBadRequest(
+            f"Can't preview this text because {exc}.", content_type="text/plain"
+        )
 
     return render(
         request,
         settings.MARKDOWN_PREVIEW_TEMPLATE,
         dict(
             content=content,
+            html=html,
             css=settings.MARKDOWN_STYLE,
         ),
     )

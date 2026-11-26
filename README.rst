@@ -125,6 +125,50 @@ Use django_markdown
     {% markdown_editor "#new" %}
     {% markdown_media %}
 
+#) Template filters: ::
+
+    {% load django_markdown %}
+    {{ text|markdown }}                    {# HTML output is sanitized with nh3 #}
+    {{ text|markdown:"tables,codehilite" }}
+    {{ text|markdown_unsafe }}             {# no sanitizing: trusted text only #}
+
+   ``markdown_safe`` is kept as an alias of ``markdown``.
+
+
+Security
+========
+
+- ``markdown`` and ``markdown_safe`` sanitize the rendered HTML with nh3, which
+  removes scripts, event handlers and ``javascript:`` links. Images and links
+  to other sites are kept; run the output through a stricter sanitizer (for
+  example django-nh3's ``|nh3`` filter) if your readers shouldn't load them.
+
+- Python-Markdown slows down quadratically or worse on some short inputs: 2 KB
+  of backticks takes over 10 seconds. ``MarkdownField`` therefore validates
+  text by rendering it once in a child process limited to
+  ``MARKDOWN_RENDER_TIMEOUT`` seconds and rejects text that is too slow, too
+  deeply nested or longer than 256 KB. ModelForms, the admin, DRF
+  ModelSerializers and ``full_clean()`` run this check; a plain ``save()``
+  does not, so validate text that reaches a model another way::
+
+    from django_markdown.validators import validate_markdown
+
+    validate_markdown(text)  # raises ValidationError
+
+  The preview view renders the same way. For other text nobody has checked
+  yet, use ``django_markdown.utils.render_bounded()``, which raises
+  ``MarkdownRenderError`` instead of running for too long.
+
+- ``python manage.py markdown_audit`` checks every stored ``MarkdownField``
+  value and reports text that is too slow to render and text that contains
+  raw HTML (shown unsanitized by older versions of this package). It only
+  reads the database.
+
+- The editor sends the CSRF token only with its own preview requests to the
+  same origin. It reads the token from the page's ``{% csrf_token %}`` field,
+  so it also works with ``CSRF_COOKIE_HTTPONLY = True``. Render the editor
+  inside a form that has ``{% csrf_token %}``.
+
 
 Settings
 ========
@@ -148,7 +192,8 @@ Example: `settings.py` ::
 
 **MARKDOWN_EXTENSION_CONFIGS** - configure extensions
 
-**MARKDOWN_PREVIEW_TEMPLATE** - template for preview a markdown. By default `django_markdown/preview.css`
+**MARKDOWN_PREVIEW_TEMPLATE** - template for preview a markdown. By default `django_markdown/preview.html`.
+It receives ``html`` (the rendered, sanitized preview) and ``content`` (the posted text).
 
 **MARKDOWN_STYLE** - path to preview styles. By default `django_markdown/preview.css`
 
@@ -156,7 +201,15 @@ Example: `settings.py` ::
 
 **MARKDOWN_SET_NAME** - name for current set. By default `markdown`.
 
-**MARKDOWN_PROTECT_PREVIEW** - protect preview url for staff only
+**MARKDOWN_PROTECT_PREVIEW** - protect preview url for staff only. By default `True`.
+
+**MARKDOWN_RENDER_TIMEOUT** - seconds that previews and ``MarkdownField``
+validation may spend rendering one text in a child process. By default `1.0`.
+`None` turns the limit and the child process off.
+
+**MARKDOWN_PYTHON_EXECUTABLE** - Python interpreter for that child process.
+By default ``sys.executable``; set it when that isn't a Python binary (for
+example under uWSGI).
 
 
 Development

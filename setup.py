@@ -64,7 +64,9 @@ setup(
         'Topic :: Text Processing :: Markup',
     ],
 
-    packages=find_packages(),
+    # tests/ is this repo's test project; installing it would add a top-level
+    # "tests" package whose import runs migrate.
+    packages=find_packages(exclude=["tests", "tests.*"]),
     package_data={'': PACKAGE_DATA, },
 
     install_requires=install_requires,

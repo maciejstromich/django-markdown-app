@@ -2,9 +2,13 @@ name: Tests
 
 on:
   push:
-    branches: [master, develop]
+    # django5.2 is installed by downstream projects straight from the branch.
+    branches: [master, develop, django5.2]
   pull_request:
-    branches: [master]
+    branches: [master, django5.2]
+
+permissions:
+  contents: read
 
 jobs:
   test:

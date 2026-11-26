@@ -1,14 +1,12 @@
 """Support 'markdown' filter."""
 
-import json
 import posixpath
 
 from django import template
 from django.urls import reverse
-from django.utils.safestring import mark_safe
 
-from ..utils import markdown as _markdown, settings
-
+from ..utils import json_for_script, settings
+from ..utils import markdown as _markdown
 
 register = template.Library()
 
@@ -63,7 +61,7 @@ def markdown_editor(selector):
         "selector": selector,
         "extra_settings": {"previewParserPath": reverse("django_markdown_preview")},
     }
-    return dict(config_json=mark_safe(json.dumps(config)))
+    return dict(config_json=json_for_script(config))
 
 
 @register.inclusion_tag("django_markdown/media_all.html")

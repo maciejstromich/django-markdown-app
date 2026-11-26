@@ -1,7 +1,8 @@
 """Application settings."""
 
-from django.conf import settings
+import sys
 
+from django.conf import settings
 
 MARKDOWN_EDITOR_INIT_TEMPLATE = getattr(
     settings, "MARKDOWN_EDITOR_INIT_TEMPLATE", "django_markdown/editor_init.html"
@@ -25,5 +26,15 @@ MARKDOWN_PREVIEW_TEMPLATE = getattr(
 MARKDOWN_STYLE = getattr(settings, "MARKDOWN_STYLE", "django_markdown/preview.css")
 
 MARKDOWN_PROTECT_PREVIEW = getattr(settings, "MARKDOWN_PROTECT_PREVIEW", True)
+
+# Seconds that previews and MarkdownField validation may spend rendering one
+# text in a child process. None turns the limit (and the child process) off.
+MARKDOWN_RENDER_TIMEOUT = getattr(settings, "MARKDOWN_RENDER_TIMEOUT", 1.0)
+
+# Python interpreter used for that child process. Override it when
+# sys.executable is not a Python binary (for example under uWSGI).
+MARKDOWN_PYTHON_EXECUTABLE = getattr(
+    settings, "MARKDOWN_PYTHON_EXECUTABLE", sys.executable
+)
 
 LOGIN_URL = settings.LOGIN_URL

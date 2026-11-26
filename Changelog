@@ -1,3 +1,29 @@
+2026-11-26  maciejstromich (unreleased)
+	* Security: MarkdownField validates text by rendering it in a child
+	  process limited to MARKDOWN_RENDER_TIMEOUT (default 1s); the preview view
+	  renders the same way. Python-Markdown can take minutes on a few KB of
+	  crafted text, and the 256 KB length cap alone didn't prevent that.
+	* Security: text nested too deeply for Python-Markdown now renders as
+	  escaped plain text instead of raising RecursionError (HTTP 500).
+	* Security: escape "<", ">" and "&" in the editor config JSON so a
+	  widget id, form prefix or {% markdown_editor %} argument can't end the
+	  <script> element (regression in 0.10.0).
+	* Security: the editor no longer installs a global $.ajaxSetup that sent
+	  the CSRF token with every jQuery request to any origin. It sends the
+	  token only with preview POSTs to the same origin, read from the page's
+	  {% csrf_token %} field, so preview works with CSRF_COOKIE_HTTPONLY.
+	* Security: markItUp sets the wrapper id/class with .attr() instead of
+	  building HTML from the textarea id; editor.js uses querySelectorAll.
+	* Security: require markdown>=3.8.1 (CVE-2025-69534).
+	* Add `manage.py markdown_audit` to check stored MarkdownField values for
+	  text that is too slow to render or contains raw HTML.
+	* Add django_markdown.validators.validate_markdown and
+	  django_markdown.utils.render_bounded.
+	* Stop shipping the repo's top-level `tests` package (its import ran
+	  migrate) and the unused vendored pypandoc module.
+	* Build py3-only wheels; run CI on the django5.2 branch.
+	* Note: since 0.10.0, utils.markdown() takes `sanitize=` instead of `safe=`.
+
 2026-03-25  maciejstromich
 	* Require Django 5.2, Python 3.11+
 	* Replace deprecated Markdown safe_mode with nh3 HTML sanitizer

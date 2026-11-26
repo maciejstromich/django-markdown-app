@@ -132,18 +132,19 @@
 
 			// init and build editor
 			function init() {
-				id = ''; nameSpace = '';
+				// django-markdown: set id/class with .attr() instead of
+				// concatenating them into HTML, so a textarea id can't inject markup.
+				var nameSpaceDiv = $('<div></div>'), idDiv = $('<div class="markItUp"></div>');
 				if (options.id) {
-					id = 'id="'+options.id+'"';
+					idDiv.attr('id', options.id);
 				} else if ($$.attr("id")) {
-					id = 'id="markItUp'+($$.attr("id").substr(0, 1).toUpperCase())+($$.attr("id").substr(1))+'"';
-
+					idDiv.attr('id', 'markItUp'+($$.attr("id").substr(0, 1).toUpperCase())+($$.attr("id").substr(1)));
 				}
 				if (options.nameSpace) {
-					nameSpace = 'class="'+options.nameSpace+'"';
+					nameSpaceDiv.attr('class', options.nameSpace);
 				}
-				$$.wrap('<div '+nameSpace+'></div>');
-				$$.wrap('<div '+id+' class="markItUp"></div>');
+				$$.wrap(nameSpaceDiv);
+				$$.wrap(idDiv);
 				$$.wrap('<div class="markItUpContainer"></div>');
 				$$.addClass("markItUpEditor");
 
