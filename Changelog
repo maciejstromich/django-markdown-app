@@ -1,8 +1,11 @@
 2026-11-26  maciejstromich (unreleased)
 	* Security: MarkdownField validates text by rendering it in a child
 	  process limited to MARKDOWN_RENDER_TIMEOUT (default 1s); the preview view
-	  renders the same way. Python-Markdown can take minutes on a few KB of
-	  crafted text, and the 256 KB length cap alone didn't prevent that.
+	  renders the same way. Python-Markdown can take minutes on crafted text
+	  well under the 256 KB length cap (3.11 still does for some inputs), so
+	  the cap alone didn't prevent that.
+	* Tests no longer rely on the installed tests package: tox.ini sets
+	  pytest's pythonpath, and tests don't depend on the Markdown version.
 	* Security: text nested too deeply for Python-Markdown now renders as
 	  escaped plain text instead of raising RecursionError (HTTP 500).
 	* Security: escape "<", ">" and "&" in the editor config JSON so a

@@ -143,8 +143,9 @@ Security
   to other sites are kept; run the output through a stricter sanitizer (for
   example django-nh3's ``|nh3`` filter) if your readers shouldn't load them.
 
-- Python-Markdown slows down quadratically or worse on some short inputs: 2 KB
-  of backticks takes over 10 seconds. ``MarkdownField`` therefore validates
+- Python-Markdown slows down quadratically or worse on some inputs. In 3.10,
+  2 KB of backticks takes over 10 seconds; 3.11 fixed that case, but 64 KB of
+  ``[a](`` repeated still takes over 20 seconds. ``MarkdownField`` therefore validates
   text by rendering it once in a child process limited to
   ``MARKDOWN_RENDER_TIMEOUT`` seconds and rejects text that is too slow, too
   deeply nested or longer than 256 KB. ModelForms, the admin, DRF

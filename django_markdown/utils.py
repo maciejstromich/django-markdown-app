@@ -87,9 +87,10 @@ def render_bounded(
 ):
     """Render markdown in a child process that is stopped after ``timeout`` seconds.
 
-    Python-Markdown slows down quadratically or worse on some short inputs
-    (2 KB of backticks takes over 10 seconds), so untrusted text must not be
-    rendered in the web process without a limit.
+    Python-Markdown slows down quadratically or worse on some inputs (in 3.10,
+    2 KB of backticks takes over 10 seconds; in 3.11, 64 KB of "[a](" still
+    takes over 20), so untrusted text must not be rendered in the web process
+    without a limit.
 
     ``timeout`` defaults to MARKDOWN_RENDER_TIMEOUT. If that is None, this
     renders in-process like ``markdown`` and only the length limit applies.

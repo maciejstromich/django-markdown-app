@@ -1,5 +1,6 @@
 import json
 import re
+import subprocess
 import time
 from io import StringIO
 from unittest import mock
@@ -12,6 +13,7 @@ from django.core.management.base import CommandError
 from django.template import Context, Template
 from django.test import Client, TestCase
 
+from django_markdown import _render_worker
 from django_markdown import settings as md_settings
 from django_markdown.management.commands.markdown_audit import find_problems
 from django_markdown.models import MarkdownField
@@ -28,10 +30,12 @@ from django_markdown.utils import (
 from django_markdown.validators import validate_markdown
 from django_markdown.widgets import MarkdownWidget
 
-# Python-Markdown is cubic on runs of backticks: 4 KB takes well over 30s.
-SLOW = "`" * 4096
-# Raises RecursionError inside Python-Markdown.
-DEEP = "- " * 500 + "a"
+# 32 KB that Python-Markdown takes many seconds to render: over 10s in 3.10
+# and still over 5s in 3.11 (which fixed the backtick and "[" blowups).
+SLOW = "[a](" * 8192
+# Markdown 3.10 and older raise RecursionError on deep nesting ("- " * 500);
+# 3.11 caps nesting instead. Tests force the error so they don't depend on it.
+RECURSION = mock.patch("markdown.markdown", side_effect=RecursionError)
 # Ends a <script> element, or puts the parser in the double-escaped state.
 BREAKOUT = "</script><script>alert(1)</script><!--<script>"
 SHORT_TIMEOUT = 0.3
@@ -82,7 +86,8 @@ class DjangoMarkdownUtilsTest(TestCase):
         self.assertIn("<script>", html)
 
     def test_deep_nesting_renders_as_escaped_text(self):
-        html = markdown_util(DEEP + "<b>x</b>")
+        with RECURSION:
+            html = markdown_util("- - - a <b>x</b>")
         self.assertTrue(html.startswith("<pre>"))
         self.assertIn("&lt;b&gt;x&lt;/b&gt;", html)
         self.assertNotIn("<b>", html)
@@ -105,9 +110,18 @@ class RenderBoundedTest(TestCase):
             render_bounded(SLOW, timeout=SHORT_TIMEOUT)
         self.assertLess(time.monotonic() - start, 5)
 
-    def test_deep_nesting_is_rejected(self):
-        with self.assertRaisesRegex(MarkdownRenderError, "nested too deeply"):
-            render_bounded(DEEP)
+    def test_worker_reports_recursion(self):
+        payload = {"text": "x", "extensions": [], "extension_configs": {}, "timeout": 1}
+        with RECURSION:
+            self.assertEqual(_render_worker.render(payload), {"status": "recursion"})
+
+    def test_recursion_in_child_is_rejected(self):
+        done = subprocess.CompletedProcess([], 0, b'{"status": "recursion"}', b"")
+        with (
+            mock.patch("django_markdown.utils.subprocess.run", return_value=done),
+            self.assertRaisesRegex(MarkdownRenderError, "nested too deeply"),
+        ):
+            render_bounded("- - - a")
 
     def test_too_long_is_rejected(self):
         with self.assertRaisesRegex(MarkdownRenderError, "longer than"):
@@ -119,8 +133,8 @@ class RenderBoundedTest(TestCase):
             mock.patch("django_markdown.utils.subprocess.run") as run,
         ):
             self.assertEqual(render_bounded("*x*"), "<p><em>x</em></p>")
-            with self.assertRaisesRegex(MarkdownRenderError, "nested too deeply"):
-                render_bounded(DEEP)
+            with RECURSION, self.assertRaisesRegex(MarkdownRenderError, "too deeply"):
+                render_bounded("- - - a")
         run.assert_not_called()
 
     def test_unpicklable_extension_config_is_reported(self):
@@ -188,8 +202,14 @@ class ValidateMarkdownTest(TestCase):
         self.assertEqual(ctx.exception.code, "markdown_too_complex")
 
     def test_rejects_deep_nesting(self):
-        with self.assertRaises(ValidationError):
-            validate_markdown(DEEP)
+        too_deep = MarkdownRenderError("it is nested too deeply")
+        with (
+            mock.patch(
+                "django_markdown.validators.render_bounded", side_effect=too_deep
+            ),
+            self.assertRaisesRegex(ValidationError, "nested too deeply"),
+        ):
+            validate_markdown("- - - a")
 
     def test_rejects_too_long_text(self):
         with self.assertRaises(ValidationError):
@@ -300,8 +320,8 @@ class MarkdownAuditTest(TestCase):
         )
         self.assertIn("dangerous HTML", find_problems("[x](javascript:alert(1))")[0])
         self.assertIn("raw HTML", find_problems("a <b>bold</b> word")[0])
-        self.assertIn("can't render", find_problems(DEEP)[0])
-        self.assertEqual(find_problems(DEEP, render=False), [])
+        self.assertIn("can't render", find_problems(SLOW, timeout=SHORT_TIMEOUT)[0])
+        self.assertEqual(find_problems(SLOW, render=False), [])
 
     def test_command_reports_problems(self):
         from tests.models import Note
